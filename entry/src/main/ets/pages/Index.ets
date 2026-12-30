@@ -16,21 +16,54 @@ struct Index {
   @State DATA_lyric_texts: string[] = []
   @State DATA_lyric_lines_count: number[] = []
   @State CONTROL_user_swiping: boolean = false
+  private playbackTimer: number = -1
 
   aboutToAppear() {
-    console.log("TIMER: START!")
-    setInterval(() => {
-      if (this.PLAY_now_playing) {
-        this.PLAY_now_play_time_ms = systemDateTime.getTime() - this.PLAY_start_time
-        if (this.DATA_time_stamps_to[this.PLAY_now_play_to_line] < this.PLAY_now_play_time_ms) {
-          this.PLAY_now_play_to_line += 1
-          this.onSwitchLine()
-        }
-      }
-    }, 10);
-
     console.log(this.DATA_lrc)
     this.LRC_load_plain_string(this.DATA_lrc)
+  }
+
+  onPageShow(): void {
+    if (this.PLAY_now_playing) {
+      this.updatePlayback()
+      this.startPlaybackTimer()
+    }
+  }
+
+  onPageHide(): void {
+    this.stopPlaybackTimer()
+  }
+
+  aboutToDisappear(): void {
+    this.stopPlaybackTimer()
+  }
+
+  private startPlaybackTimer(): void {
+    if (this.playbackTimer === -1) {
+      this.playbackTimer = setInterval((): void => {
+        this.updatePlayback()
+      }, 10)
+    }
+  }
+
+  private stopPlaybackTimer(): void {
+    if (this.playbackTimer !== -1) {
+      clearInterval(this.playbackTimer)
+      this.playbackTimer = -1
+    }
+  }
+
+  private updatePlayback(): void {
+    const elapsed: number = systemDateTime.getTime() - this.PLAY_start_time
+    this.PLAY_now_play_time_ms = elapsed
+    let line: number = this.PLAY_now_play_to_line
+    while (line < this.DATA_time_stamps_to.length && this.DATA_time_stamps_to[line] < elapsed) {
+      line += 1
+    }
+    if (line !== this.PLAY_now_play_to_line) {
+      this.PLAY_now_play_to_line = line
+      this.onSwitchLine()
+    }
   }
 
   build() {
@@ -73,11 +106,12 @@ struct Index {
               this.PLAY_now_playing = !this.PLAY_now_playing
               this.PLAY_start_time = systemDateTime.getTime()
               if (!this.PLAY_now_playing) {
+                this.stopPlaybackTimer()
               } else {
                 this.PLAY_now_play_time_ms = 0
                 this.PLAY_now_play_to_line = 0
-                // Reset timer
                 this.onSwitchLine()
+                this.startPlaybackTimer()
               }
             })
         }
